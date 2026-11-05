@@ -10,6 +10,7 @@ import FooterLink from "@/components/forms/FooterLink";
 import {signUpWithEmail} from "@/lib/actions/auth.actions";
 import {useRouter} from "next/navigation";
 import {toast} from "sonner";
+import {EMAIL_PATTERN} from "@/lib/validation";
 
 const SignUp = () => {
     const router = useRouter()
@@ -32,15 +33,23 @@ const SignUp = () => {
     }, );
 
     const onSubmit = async (data: SignUpFormData) => {
-        try {
-            const result = await signUpWithEmail(data);
-            if(result.success) router.push('/');
-        } catch (e) {
-            console.error(e);
-            toast.error('Sign up failed', {
-                description: e instanceof Error ? e.message : 'Failed to create an account.'
-            })
+        const result = await signUpWithEmail(data);
+
+        if (!result.success) {
+            toast.error('Sign up failed', { description: result.error });
+            return;
         }
+
+        if (result.signedIn) {
+            // Account saved and session started: go straight in.
+            toast.success('Account created', { description: `Welcome, ${data.fullName}!` });
+            router.push('/');
+            router.refresh();
+            return;
+        }
+
+        // Account saved but no session: send them to sign-in with the email prefilled.
+        router.push(`/sign-in?registered=1&email=${encodeURIComponent(data.email)}`);
     }
 
     return (
@@ -51,10 +60,10 @@ const SignUp = () => {
                 <InputField
                     name="fullName"
                     label="Full Name"
-                    placeholder="Enter you Name"
+                    placeholder="Enter your name"
                     register={register}
                     error={errors.fullName}
-                    validation={{ required: 'Full name is required', minLength: 2 }}
+                    validation={{ required: 'Full name is required', minLength: { value: 2, message: 'Name must be at least 2 characters' } }}
                 />
 
                 <InputField
@@ -63,7 +72,7 @@ const SignUp = () => {
                     placeholder="Enter your E-mail"
                     register={register}
                     error={errors.email}
-                    validation={{ required: 'Email name is required', pattern: /^\w+@\w+\.\w+$/, message: 'Email address is required' }}
+                    validation={{ required: 'Email is required', pattern: { value: EMAIL_PATTERN, message: 'Enter a valid email address' } }}
                 />
 
                 <InputField
@@ -73,7 +82,7 @@ const SignUp = () => {
                     type="password"
                     register={register}
                     error={errors.password}
-                    validation={{ required: 'Password is required', minLength: 8 }}
+                    validation={{ required: 'Password is required', minLength: { value: 8, message: 'Password must be at least 8 characters' } }}
                 />
 
                 <CountrySelectField

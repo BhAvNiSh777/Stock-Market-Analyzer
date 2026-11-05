@@ -1,39 +1,48 @@
 'use client';
 
+import { Suspense, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import InputField from '@/components/forms/InputField';
 import FooterLink from '@/components/forms/FooterLink';
-import {signInWithEmail, signUpWithEmail} from "@/lib/actions/auth.actions";
-import {toast} from "sonner";
-import {signInEmail} from "better-auth/api";
-import {useRouter} from "next/navigation";
+import { signInWithEmail } from '@/lib/actions/auth.actions';
+import { EMAIL_PATTERN } from '@/lib/validation';
 
-const SignIn = () => {
-    const router = useRouter()
+const SignInForm = () => {
+    const router = useRouter();
+    const params = useSearchParams();
+    const justRegistered = params.get('registered') === '1';
+
     const {
         register,
         handleSubmit,
         formState: { errors, isSubmitting },
     } = useForm<SignInFormData>({
         defaultValues: {
-            email: '',
+            // Prefilled after sign-up so the user only types their password.
+            email: params.get('email') ?? '',
             password: '',
         },
         mode: 'onBlur',
     });
 
+    useEffect(() => {
+        if (justRegistered) toast.success('Account created', { description: 'Sign in to continue.' });
+    }, [justRegistered]);
+
     const onSubmit = async (data: SignInFormData) => {
-        try {
-            const result = await signInWithEmail(data);
-            if(result.success) router.push('/');
-        } catch (e) {
-            console.error(e);
-            toast.error('Sign in failed', {
-                description: e instanceof Error ? e.message : 'Failed to sign in.'
-            })
+        const result = await signInWithEmail(data);
+
+        if (!result.success) {
+            toast.error('Sign in failed', { description: result.error });
+            return;
         }
-    }
+
+        router.push('/');
+        router.refresh();
+    };
 
     return (
         <>
@@ -46,7 +55,7 @@ const SignIn = () => {
                     placeholder="Enter your E-mail"
                     register={register}
                     error={errors.email}
-                    validation={{ required: 'Email is required', pattern: /^\w+@\w+\.\w+$/ }}
+                    validation={{ required: 'Email is required', pattern: { value: EMAIL_PATTERN, message: 'Enter a valid email address' } }}
                 />
 
                 <InputField
@@ -56,7 +65,7 @@ const SignIn = () => {
                     type="password"
                     register={register}
                     error={errors.password}
-                    validation={{ required: 'Password is required', minLength: 8 }}
+                    validation={{ required: 'Password is required' }}
                 />
 
                 <Button type="submit" disabled={isSubmitting} className="yellow-btn w-full mt-5">
@@ -68,4 +77,12 @@ const SignIn = () => {
         </>
     );
 };
+
+// useSearchParams requires a Suspense boundary for production builds.
+const SignIn = () => (
+    <Suspense fallback={null}>
+        <SignInForm />
+    </Suspense>
+);
+
 export default SignIn;

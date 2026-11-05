@@ -71,6 +71,13 @@
             id: string;
             name: string;
             email: string;
+            image?: string | null;
+        };
+
+        type UserForNewsEmail = {
+            id: string;
+            email: string;
+            name: string;
         };
 
         type Stock = {
